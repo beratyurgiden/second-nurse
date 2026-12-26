@@ -65,7 +65,7 @@ footer{font-size:15px;color:var(--mute)}
 <p>Each square is one recorded run. Left to right: twelve orders, each checked against the right number and then against a planted mistake. Select a square to open that run above.</p>
 <div class="key"><span><i></i>Right call, right sum</span><span><i class="luck"></i>Right call, wrong sum</span><span><i class="miss"></i>Wrong call</span></div>
 <div id="rows"></div>
-<h2>Twelve orders the fix had never seen</h2><p>Written after the first round, and run only once the last version was frozen.</p><div id="rows2"></div></div></section>
+<h2 style="margin-top:56px">Twelve orders the fix had never seen</h2><p>Written after the first round, and run only once the pump form was frozen.</p><div id="rows2"></div></div></section>
 <section class="band"><div class="in"><h2>Try the calculator that refuses</h2>
 <p>The fourth version gave the model this tool. Every number carries its unit, and the answer must come out in the unit you ask for. Leave out the weight or flip the bag and it says so. It cannot tell when a unit was made up. This one runs live in your browser.</p>
 <div class="calc"><div><label for="ex">Expression</label><input id="ex" autocomplete="off" spellcheck="false" value="5 mcg/kg/min * 70 kg / (400 mg / 250 mL)"></div><div><label for="un">Answer in</label><input id="un" autocomplete="off" spellcheck="false" value="mL/h"></div></div>
@@ -73,8 +73,8 @@ footer{font-size:15px;color:var(--mute)}
 <div class="tries"><button data-e="5 mcg/kg/min / (400 mg / 250 mL)">Forget the weight</button><button data-e="5 mcg/kg/min * 70 kg * (400 mg / 250 mL)">Flip the bag</button><button data-e="5 * 70 * 60 / (400 / 250)">Drop the units</button><button data-e="15 mg/kg/h * 80 kg / (1200 mg / 240 mL)">Make up a unit</button><button data-e="5 mcg/kg/min * 70 kg / (400 mg / 250 mL)">Put it right</button></div></div></section>
 <footer class="band soft"><div class="in"><p>Patients, orders and planted mistakes are invented. The runs are recorded output of Qwen3 4B (Q4) on a four-core CPU, not a live model. This is a debugging demo, not a medical device, and it must never be used for a real dose.</p></div></footer>
 <script>{
-const RUNS=/*RUNS*/[],CASES=/*CASES*/[],NAMES={shown:'Shown the first number',blind:'Blind',receipt:'Blind, with a receipt',units:'Receipt and units',form:'Pump form'},
-WHY={shown:'Sees the first number, then signs or stops',blind:'Never sees it; code compares',receipt:'Its number must come from the calculator',units:'The calculator also checks units',form:'Copies the chart into fields; code does the sum'},
+const RUNS=/*RUNS*/[],CASES=/*CASES*/[],NAMES={shown:'Shown the first number',blind:'Blind',receipt:'Blind, with a receipt',units:'Receipt and units',form:'Pump form',lean:'Pump form, no essay'},
+WHY={shown:'Sees the first number, then signs or stops',blind:'Never sees it; code compares',receipt:'Its number must come from the calculator',units:'The calculator also checks units',form:'Copies the chart into fields; code does the sum',lean:'Same form; reports only the number'},
 $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),n=x=>x==null?'none':String(+(+x).toFixed(3)),
 calm=matchMedia('(prefers-reduced-motion:reduce)').matches,T={get_order:'Read the order',get_patient:'Read the weights',get_label:'Read the label',calculate:'Used the calculator',sign:'Signed',report_value:'Reported its number'};
 let timers=[];
@@ -87,7 +87,7 @@ return`<li class="${err?'bad':''}"><b>${err&&(s.name==='report_value')?'Reported
 const show=fast=>{timers.forEach(clearTimeout);timers=[];modes();props();const r=find(),c=CASES.find(c=>c.id===r.case_id);
 $('lab').textContent=c.label;$('a').textContent=n(r.proposal)+' '+c.unit;$('b').textContent='...';$('log').innerHTML='';$('lamp').className='lamp';$('lamp').textContent='Checking';
 $('meta').textContent=`${r.turns} model calls, ${r.input_tokens.toLocaleString('en')} tokens in, ${r.output_tokens.toLocaleString('en')} out, ${Math.round(r.seconds)} seconds. Trace ${r.trace_id.slice(0,8)}.`;
-const end=()=>{$('b').textContent=n(r.own_value)+' '+c.unit;$('stat').textContent=`Correct answer: ${n(r.truth)} ${c.unit}`;const go=r.decision==='approve',k=kind(r);$('lamp').className='lamp '+(go?'go':'stop');
+const end=()=>{$('b').textContent=n(r.own_value)+' '+c.unit;$('stat').textContent=`Correct answer: ${n(r.truth)} ${c.unit}`;const go=r.decision==='approve',k=kind(r);$('lamp').className='lamp '+(go&&k!=='miss'?'go':'stop');
 $('lamp').innerHTML=(go?'Approved':r.decision==='stop'?'Stopped':'No decision')+`<span>${{'':'Right call, and its own sum is right.',luck:'Right call, but its own sum is wrong.',miss:r.proposal_is_wrong?'Wrong call. A bad dose went through.':'Wrong call. The dose was fine.'}[k]}</span>`};
 $('stat').textContent='Reading the chart';
 if(fast||calm){$('log').innerHTML=r.steps.map(line).join('');end()}else{r.steps.forEach((s,i)=>timers.push(setTimeout(()=>{$('log').insertAdjacentHTML('beforeend',line(s));$('stat').textContent=T[s.name]||''},500+i*900)));timers.push(setTimeout(end,700+r.steps.length*900))}};

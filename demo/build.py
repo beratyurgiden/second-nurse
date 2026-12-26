@@ -1,4 +1,4 @@
-"""Turn the three results files into the self-contained demo page: python demo/build.py "headline" """
+"""Turn the four results files into the self-contained demo page: python demo/build.py "headline" """
 import json
 import sys
 from dataclasses import asdict
@@ -30,7 +30,7 @@ def steps(transcript):
     return out
 
 
-runs = [json.loads(x) for name in ("round1", "round2", "heldout") for x in open(ROOT / f"results/{name}.jsonl")]
+runs = [json.loads(x) for name in ("round1", "round2", "heldout", "lean") for x in open(ROOT / f"results/{name}.jsonl")]
 for r in runs:
     r["value_correct"] = r["value_correct"] and r["decision"] != "none"
 runs = [{k: r[k] for k in KEEP} | {"steps": steps(r["transcript"])} for r in runs]
@@ -44,4 +44,4 @@ page = (ROOT / "demo/template.html").read_text()
 for mark, value in (("/*RUNS*/[]", runs), ("/*CASES*/[]", [asdict(c) for c in CASES + HELD_OUT]), ("/*FINDING*/''", sys.argv[1])):
     assert mark in page
     page = page.replace(mark, js(value))
-(ROOT / "demo/index.html").write_text(page)
+(ROOT / "docs/index.html").write_text(page)
