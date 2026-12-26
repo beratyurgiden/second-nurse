@@ -100,7 +100,7 @@ What worked looks like a real smart pump. The tool became a form with five field
 
 ![The same order with the pump form: 15 mg/kg, 80 kg, 1200 mg, 240 mL, 90 minutes](https://raw.githubusercontent.com/beratyurgiden/second-nurse/main/docs/form-filled.png)
 
-I built the form after seeing the first 12 orders fail, so I wrote 12 new ones and ran them only after the form was finished.
+I built the form after seeing the first 12 orders fail, so I added 12 new ones and ran them only after the form was finished.
 
 | Version | Mistakes caught | Good doses stopped | Own sum right |
 |---|---|---|---|
@@ -136,6 +136,6 @@ I removed that field. Output tokens fell by 44%, the median run went from 36 to 
 - **A strict tool can teach a model to lie.** If you refuse a wrong unit, check where the unit came from.
 - **Two checkers who make the same mistake are one checker.**
 
-**Limits:** this is one small model and 24 orders that I wrote myself. After the first version, the model gets the same input in both checks of an order, so 48 runs are really 24 different questions. The form handles only this one kind of sum.
+**Limits:** this is one small model and 24 orders invented for this test. After the first version, the model gets the same input in both checks of an order, so 48 runs are really 24 different questions. The form handles only this one kind of sum.
 
 I used AI assistance while building this and writing it up.
