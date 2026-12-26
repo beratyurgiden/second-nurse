@@ -7,9 +7,9 @@ from openai.types.chat import ChatCompletionMessage
 
 from secondnurse import telemetry
 from secondnurse.agent import check
-from secondnurse.cases import BY_ID, CASES, matches
+from secondnurse.cases import BY_ID, CASES, HELD_OUT, matches
 from secondnurse.send import read_spans, retarget
-from secondnurse.tools import FUNCTIONS, ToolError, calculate, calculate_units
+from secondnurse.tools import FUNCTIONS, ToolError, calculate, calculate_units, fill_form, quantities
 
 
 class Script:
@@ -38,7 +38,7 @@ CHART = [("get_order", {"case_id": "C01"}), ("get_patient", {"case_id": "C01"}),
 
 
 def test_planted_mistakes_are_outside_the_tolerance():
-    assert all(not matches(c.planted, c.correct) for c in CASES)
+    assert all(not matches(c.planted, c.correct) for c in CASES + HELD_OUT)
 
 
 def test_calculator():
@@ -76,6 +76,28 @@ def test_unit_calculator():
     for bad in ("5 mcg/kg/min / (400 mg / 250 mL)", "5 * 70 / 400", "5 mcg/kg/min * 70 kg", "5 mg +", "(5 mL", "3 cups"):
         with pytest.raises(ToolError):
             f(bad, "mL/h")
+
+
+def test_every_case_solves_to_its_own_answer_with_the_unit_calculator():
+    """The code answers are written by hand, so work them out a second time from the text of the chart."""
+    for c in CASES + HELD_OUT:
+        dose = next(q for q in quantities(c.order) if q[1] != "min")
+        over = next((q for q in quantities(c.order) if q[1] == "min"), None)
+        weight = f" * {c.weight_today_kg} kg" if "/kg" in dose[1] else ""
+        label = " / ".join(f"{v} {u}" for v, u in sorted(quantities(c.label), key=lambda q: q[1] == "ml"))
+        expression = f"{dose[0]} {dose[1]}{weight} / ({label})" + (f" / {over[0]} min" if over else "")
+        assert matches(calculate_units(expression, c.unit)["result"], c.correct, 0.005), c.id
+
+
+def test_form():
+    order = quantities("vancomycin 15 mg/kg IV once, infuse over 90 minutes")
+    chart = order | quantities("vancomycin 1200 mg in 240 mL") | {(80.0, "kg")}
+    good = dict(dose="15 mg/kg", patient_weight="80 kg", drug_in_bag="1200 mg", bag_volume="240 mL", infuse_over="90 min")
+    assert fill_form(order, chart, **good)["result"] == 160
+    for change, message in (({"dose": "15 mg/kg/h"}, "not in the chart"), ({"infuse_over": "none"}, "also says 90 min"),
+                            ({"patient_weight": ""}, "still empty: patient_weight"), ({"dose": "15"}, "one number")):
+        with pytest.raises(ToolError, match=message):
+            fill_form(order, chart, **good | change)
 
 
 def test_failed_tool_is_an_error_span(recorded):

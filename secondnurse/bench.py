@@ -8,7 +8,7 @@ from openai import OpenAI
 
 from . import telemetry
 from .agent import MODES, check
-from .cases import CASES
+from .cases import SETS
 
 
 def main():
@@ -16,15 +16,17 @@ def main():
     p.add_argument("--url", default="http://127.0.0.1:8080/v1")
     p.add_argument("--model", default="qwen3-4b")
     p.add_argument("--modes", nargs="+", default=list(MODES), choices=MODES)
-    p.add_argument("--cases", nargs="+", default=[c.id for c in CASES])
+    p.add_argument("--set", default="first", choices=SETS)
+    p.add_argument("--cases", nargs="+", help="only these case ids")
+    p.add_argument("--name", default="runs")
     p.add_argument("--out", default="results")
     a = p.parse_args()
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     telemetry.init(out / "envelopes")
     client = OpenAI(base_url=a.url, api_key="local", timeout=600, max_retries=0)
-    with open(out / "runs.jsonl", "a") as f:
-        for case in (c for c in CASES if c.id in a.cases):
+    with open(out / f"{a.name}.jsonl", "a") as f:
+        for case in (c for c in SETS[a.set] if not a.cases or c.id in a.cases):
             for proposal in (case.correct, case.planted):
                 for mode in a.modes:
                     r = check(client, a.model, case, proposal, mode)

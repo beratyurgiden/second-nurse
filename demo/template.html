@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Second Nurse</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=B612+Mono:wght@400;700&family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a1c22);--ink:light-dark(#0c2329,#e6f2f4);--field:light-dark(#0f6b80,#0c4453);--soft:light-dark(#dff0f3,#12303a);--mute:light-dark(#456067,#9dbcc4);--stop:light-dark(#c81d3a,#ff6b81);--go:light-dark(#0f6b80,#6fd0e4)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Overpass,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.in{max-width:1180px;margin:auto}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05;margin:0 0 12px;font-weight:800;text-wrap:balance}
+h2{font-size:clamp(26px,3vw,34px);line-height:1.1;margin:0 0 10px;font-weight:800;text-wrap:balance}
+p{max-width:66ch;margin:0 0 14px}a{color:inherit}
+.top{background:var(--field);color:#fff}
+.grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:start}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+label{display:block;font-size:15px;font-weight:600;margin:0 0 4px}
+select,input,button{font:inherit;font-size:16px;min-height:46px;border-radius:8px;border:2px solid transparent;padding:8px 12px;width:100%}
+select,input{background:#fff;color:#0c2329;color-scheme:light}
+button{cursor:pointer;font-weight:800;background:#ffd23f;color:#0c2329}
+:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+.pick{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:20px}.pick .w{grid-column:1/-1}
+.pump{background:linear-gradient(#f7fafb,#cfdde1);color:#0c2329;border-radius:26px;padding:20px;box-shadow:0 18px 0 -6px #0004,inset 0 -8px 0 #a9bec4}
+.lcd{background:#0b2a22;color:#a8f5cf;border-radius:10px;padding:14px 16px;font-family:"B612 Mono",ui-monospace,monospace;box-shadow:inset 0 4px 10px #000a}
+.lcd small{display:block;font-size:14px;color:#7cc7a5}.lcd b{font-size:clamp(24px,4vw,36px);line-height:1.15;font-weight:700;overflow-wrap:anywhere}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.lamp{margin-top:14px;border-radius:12px;padding:14px 16px;font-weight:800;font-size:21px;line-height:1.2;background:#8ba1a8;color:#fff}
+.lamp.stop{background:#c81d3a}.lamp.go{background:#0f6b80}.lamp span{display:block;font-size:16px;font-weight:600;margin-top:4px}
+.label{background:#fff;border:2px solid #0c2329;border-radius:6px;padding:8px 12px;margin-bottom:12px;font-size:16px}
+ol{list-style:none;margin:16px 0 0;padding:0}li{padding:10px 0;border-top:1px solid color-mix(in srgb,var(--ink) 22%,transparent)}
+li b{display:block}li code{font:15px/1.45 "B612 Mono",ui-monospace,monospace;overflow-wrap:anywhere}
+li.bad b{color:var(--stop)}
+.soft{background:var(--soft)}
+.row{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr);gap:4px 20px;margin:18px 0;align-items:center}
+@media(max-width:640px){.row{grid-template-columns:minmax(0,1fr)}}
+.row strong{font-size:18px}.row small{display:block;font-size:15px;color:var(--mute);font-weight:400}
+.cells{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:3px}
+.cells button{all:unset;cursor:pointer;height:38px;border-radius:3px;background:var(--go)}
+.cells button.luck{background:repeating-linear-gradient(45deg,var(--stop) 0 4px,transparent 4px 8px);box-shadow:inset 0 0 0 2px var(--stop)}
+.cells button.miss{background:var(--stop)}.cells button:focus-visible{outline:3px solid var(--ink)}
+.key{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:15px;margin:14px 0}.key i{display:inline-block;width:18px;height:18px;border-radius:3px;vertical-align:-3px;margin-right:7px;background:var(--go)}
+.key .luck{background:repeating-linear-gradient(45deg,var(--stop) 0 4px,transparent 4px 8px);box-shadow:inset 0 0 0 2px var(--stop)}.key .miss{background:var(--stop)}
+.calc{display:grid;grid-template-columns:minmax(0,1fr) 8em;gap:12px}.calc input{border-color:var(--field)}
+@media(max-width:520px){.calc{grid-template-columns:minmax(0,1fr)}}
+#ans{font:700 20px/1.4 "B612 Mono",ui-monospace,monospace;margin-top:14px;min-height:3em;overflow-wrap:anywhere}#ans.bad{color:var(--stop)}
+.tries{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.tries button{width:auto;background:var(--soft);color:var(--ink);font-weight:600;font-size:15px}
+footer{font-size:15px;color:var(--mute)}
+</style></head><body>
+<header class="band top"><div class="in grid">
+<div><h1>The right call is not enough. Did it do the sum?</h1>
+<p>In a hospital, a second nurse recalculates a risky dose before it runs. Second Nurse gives that job to a small open-weight model. Pick a check and replay what the model really did.</p>
+<div class="pick">
+<div class="w"><label for="case">Order</label><select id="case"></select></div>
+<div><label for="prop">First nurse's number</label><select id="prop"></select></div>
+<div><label for="mode">Agent version</label><select id="mode"></select></div>
+<div class="w"><button id="play">Replay this run</button></div></div></div>
+<div class="pump" aria-live="polite"><div class="label" id="lab"></div>
+<div class="two"><div class="lcd"><small>First nurse</small><b id="a"></b></div><div class="lcd"><small>Second nurse</small><b id="b"></b></div></div>
+<div class="lcd"><small id="stat"></small></div><div class="lamp" id="lamp"></div></div>
+</div></header>
+<section class="band"><div class="in"><h2>What the model did, step by step</h2><p id="meta"></p><ol id="log"></ol></div></section>
+<section class="band soft"><div class="in"><h2 id="find"></h2>
+<p>Each square is one recorded run. Left to right: twelve orders, each checked against the right number and then against a planted mistake. Select a square to open that run above.</p>
+<div class="key"><span><i></i>Right call, right sum</span><span><i class="luck"></i>Right call, wrong sum</span><span><i class="miss"></i>Wrong call</span></div>
+<div id="rows"></div></div></section>
+<section class="band"><div class="in"><h2>Try the calculator that refuses</h2>
+<p>The last version gives the model this tool. Every number carries its unit, and the answer must come out in the unit you ask for. Leave out the weight or flip the bag and it says so. This one runs live in your browser.</p>
+<div class="calc"><div><label for="ex">Expression</label><input id="ex" autocomplete="off" spellcheck="false" value="5 mcg/kg/min * 70 kg / (400 mg / 250 mL)"></div><div><label for="un">Answer in</label><input id="un" autocomplete="off" spellcheck="false" value="mL/h"></div></div>
+<div id="ans" aria-live="polite"></div>
+<div class="tries"><button data-e="5 mcg/kg/min / (400 mg / 250 mL)">Forget the weight</button><button data-e="5 mcg/kg/min * 70 kg * (400 mg / 250 mL)">Flip the bag</button><button data-e="5 * 70 * 60 / (400 / 250)">Drop the units</button><button data-e="5 mcg/kg/min * 70 kg / (400 mg / 250 mL)">Put it right</button></div></div></section>
+<footer class="band soft"><div class="in"><p>Patients, orders and planted mistakes are invented. The runs are recorded output of Qwen3 4B (Q4) on a four-core CPU, not a live model. This is a debugging demo, not a medical device, and it must never be used for a real dose.</p></div></footer>
+<script>{
+const RUNS=/*RUNS*/[],CASES=/*CASES*/[],NAMES={shown:'Shown the first number',blind:'Blind',receipt:'Blind, with a receipt',units:'Receipt and units'},
+WHY={shown:'Sees the first number, then signs or stops',blind:'Never sees it; code compares',receipt:'Its number must come from the calculator',units:'The calculator also checks units'},
+$=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),n=x=>x==null?'none':String(+(+x).toFixed(3)),
+calm=matchMedia('(prefers-reduced-motion:reduce)').matches,T={get_order:'Read the order',get_patient:'Read the weights',get_label:'Read the label',calculate:'Used the calculator',sign:'Signed',report_value:'Reported its number'};
+let timers=[];
+const kind=r=>!r.correct?'miss':r.value_correct?'':'luck',find=()=>RUNS.find(r=>r.case_id===$('case').value&&r.mode===$('mode').value&&r.proposal_is_wrong===($('prop').value==='1'));
+$('case').innerHTML=CASES.map(c=>`<option value="${c.id}">${esc(c.order)}</option>`).join('');
+$('mode').innerHTML=Object.entries(NAMES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+const props=()=>{const c=CASES.find(c=>c.id===$('case').value),v=$('prop').value||'1';$('prop').innerHTML=`<option value="0">${n(c.correct)} ${c.unit}, right</option><option value="1">${n(c.planted)} ${c.unit}, ${esc(c.mistake)}</option>`;$('prop').value=v};
+const line=s=>{const o=s.output||{},err=o.error;let a='';if(s.name==='calculate')a=`<code>${esc(s.args.expression)}${s.args.result_unit?' in '+esc(s.args.result_unit):''}</code><br><code>${err?esc(err):'= '+esc(o.result)}</code>`;else if(s.name==='sign'||s.name==='report_value')a=`<code>${esc(s.args.value)}</code> ${esc(s.args.reason||'')}${err?'<br><code>'+esc(err)+'</code>':''}`;else if(s.text)a=esc(s.text);else a=`<code>${esc(err||Object.entries(o).map(([k,v])=>k.replaceAll('_',' ')+': '+v).join(', '))}</code>`;
+return`<li class="${err?'bad':''}"><b>${err&&(s.name==='report_value')?'Reported a number and was sent back':esc(T[s.name]||s.name)}${err&&s.name==='calculate'?': refused':''}</b>${a}</li>`};
+const show=fast=>{timers.forEach(clearTimeout);timers=[];props();const r=find(),c=CASES.find(c=>c.id===r.case_id);
+$('lab').textContent=c.label;$('a').textContent=n(r.proposal)+' '+c.unit;$('b').textContent='...';$('log').innerHTML='';$('lamp').className='lamp';$('lamp').textContent='Checking';
+$('meta').textContent=`${r.turns} model calls, ${r.input_tokens.toLocaleString('en')} tokens in, ${r.output_tokens.toLocaleString('en')} out, ${Math.round(r.seconds)} seconds. Trace ${r.trace_id.slice(0,8)}.`;
+const end=()=>{$('b').textContent=n(r.own_value)+' '+c.unit;$('stat').textContent=`Correct answer: ${n(r.truth)} ${c.unit}`;const go=r.decision==='approve',k=kind(r);$('lamp').className='lamp '+(go?'go':'stop');
+$('lamp').innerHTML=(go?'Approved':r.decision==='stop'?'Stopped':'No decision')+`<span>${{'':'Right call, and its own sum is right.',luck:'Right call, but its own sum is wrong.',miss:r.proposal_is_wrong?'Wrong call. A bad dose went through.':'Wrong call. The dose was fine.'}[k]}</span>`};
+$('stat').textContent='Reading the chart';
+if(fast||calm){$('log').innerHTML=r.steps.map(line).join('');end()}else{r.steps.forEach((s,i)=>timers.push(setTimeout(()=>{$('log').insertAdjacentHTML('beforeend',line(s));$('stat').textContent=T[s.name]||''},500+i*900)));timers.push(setTimeout(end,700+r.steps.length*900))}};
+const tally=m=>{const q=RUNS.filter(r=>r.mode===m);return[q.filter(r=>r.correct).length,q.filter(r=>r.value_correct).length,q.length]};
+$('rows').innerHTML=Object.keys(NAMES).map(m=>{const[a,b,t]=tally(m);return`<div class="row"><div><strong>${NAMES[m]}</strong><small>${WHY[m]}</small><small>${a} of ${t} right calls, ${b} right sums</small></div><div class="cells">${CASES.flatMap(c=>[false,true].map(w=>{const r=RUNS.find(r=>r.case_id===c.id&&r.mode===m&&r.proposal_is_wrong===w);return`<button class="${kind(r)}" data-k="${c.id},${m},${w?1:0}" aria-label="${c.drug}, ${w?'planted mistake':'right number'}: ${r.correct?'right call':'wrong call'}, ${r.value_correct?'right sum':'wrong sum'}"></button>`})).join('')}</div></div>`}).join('');
+$('find').textContent=/*FINDING*/'';
+$('rows').addEventListener('click',e=>{const k=e.target.dataset.k;if(!k)return;const[c,m,w]=k.split(',');$('case').value=c;$('mode').value=m;props();$('prop').value=w;show(true);scrollTo({top:0,behavior:calm?'auto':'smooth'})});
+for(const i of['case','prop','mode'])$(i).addEventListener('change',()=>show(true));$('play').addEventListener('click',()=>show(false));
+// The unit calculator, the same grammar as secondnurse/tools.py
+const U={mcg:[1,'drug'],mg:[1e3,'drug'],g:[1e6,'drug'],unit:[1,'units'],units:[1,'units'],kg:[1,'kg'],ml:[1,'mL'],l:[1e3,'mL'],min:[1,'min'],minutes:[1,'min'],h:[60,'min'],hour:[60,'min']};
+const nameOf=d=>{const f=(k,v)=>(k==='drug'?'mcg':k)+(v>1?'^'+v:''),e=Object.entries(d);return e.length?[e.filter(x=>x[1]>0).map(x=>f(...x)).join('*')||'1',...e.filter(x=>x[1]<0).map(([k,v])=>f(k,-v))].join('/'):'a plain number'};
+const parse=text=>{const t=[];let p=0;text=text.trim();while(p<text.length){const m=/^\s*(?:(\d+\.?\d*|\.\d+)|([A-Za-z]+)|([-+*\/()]))/.exec(text.slice(p));if(!m)throw Error('cannot read '+text.slice(p));t.push([m[1]?1:m[2]?2:3,m[1]||m[2]||m[3]]);p+=m[0].length}
+const pk=()=>t[0]||[0,''],unit=s=>{const u=Object.hasOwn(U,s.toLowerCase())&&U[s.toLowerCase()];if(!u)throw Error('unknown unit '+s);return[u[0],{[u[1]]:1}]};
+const item=()=>{const[k,s]=pk();if(!k)throw Error('the expression stops too early');t.shift();if(k===1){if(pk()[0]===2){const u=unit(t.shift()[1]);return[+s*u[0],u[1]]}return[+s,{}]}if(k===2)return unit(s);if(s==='('){const r=sum();if(pk()[1]!==')')throw Error('a closing parenthesis is missing');t.shift();return r}throw Error('did not expect '+s)};
+const prod=()=>{let[v,d]=item();while('*/'.includes(pk()[1])&&pk()[1]){const q=t.shift()[1]==='/',[w,e]=item();if(q&&!w)throw Error('division by zero');v=q?v/w:v*w;d={...d};for(const k in e){d[k]=(d[k]||0)+(q?-e[k]:e[k]);if(!d[k])delete d[k]}}return[v,d]};
+const same=(a,b)=>Object.keys({...a,...b}).every(k=>a[k]===b[k]);
+const sum=()=>{let[v,d]=prod();while(pk()[1]==='+'||pk()[1]==='-'){const s=t.shift()[1]==='+'?1:-1,[w,e]=prod();if(!same(d,e))throw Error(`cannot add ${nameOf(d)} and ${nameOf(e)}`);v+=s*w}return[v,d]};
+const r=sum();if(t.length)throw Error('did not expect '+pk()[1]);return{v:r[0],d:r[1],same}};
+const calc=()=>{const o=$('ans');try{const x=parse($('ex').value),w=parse($('un').value);if(!x.same(x.d,w.d))throw Error(`this gives ${nameOf(x.d)}, not ${$('un').value}. Something is missing or upside down.`);o.className='';o.textContent=`= ${+(x.v/w.v).toFixed(4)} ${$('un').value}`}catch(e){o.className='bad';o.textContent='Refused: '+e.message}};
+for(const i of['ex','un'])$(i).addEventListener('input',calc);document.querySelector('.tries').addEventListener('click',e=>{if(e.target.dataset.e){$('ex').value=e.target.dataset.e;$('un').value='mL/h';calc()}});calc();
+$('case').value=/*START*/'C01';$('mode').value='blind';props();$('prop').value='1';show(true);
+}</script></body></html>

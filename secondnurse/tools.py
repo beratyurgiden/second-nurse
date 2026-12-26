@@ -155,6 +155,59 @@ def calculate_units(expression, result_unit):
     return {"result": round(value / factor, 4), "unit": result_unit}
 
 
+QUANTITY = re.compile(r"(\d+\.?\d*|\.\d+)\s*([A-Za-z]+(?:\s*/\s*[A-Za-z]+)*)")
+
+
+def quantities(text):
+    """Every number with its full unit, in one spelling: '90 minutes' -> (90.0, 'min')."""
+    spelling = {"minutes": "min", "hour": "h", "unit": "units"}
+    found = set()
+    for number, unit in QUANTITY.findall(text):
+        parts = [spelling.get(u.strip().lower(), u.strip().lower()) for u in unit.split("/")]
+        if all(u in UNITS for u in parts):
+            found.add((float(number), "/".join(parts)))
+    return found
+
+
+def _say(qs):
+    return ", ".join(f"{v:g} {u}" for v, u in sorted(qs))
+
+
+def fill_form(order, chart, dose="", patient_weight="", drug_in_bag="", bag_volume="", infuse_over=""):
+    """The fields of a smart pump. The model copies quantities from the chart and code does the sum.
+
+    Refused: a field that is not in the chart, and an order quantity that was left out.
+    """
+    fields = {"dose": dose, "patient_weight": patient_weight, "drug_in_bag": drug_in_bag, "bag_volume": bag_volume,
+              "infuse_over": infuse_over}
+    read = {}
+    for name, text in fields.items():
+        text = str(text or "").strip()
+        if text.lower() in ("", "none", "null", "n/a", "0"):
+            continue
+        found = quantities(text)
+        if len(found) != 1:
+            raise ToolError(f"{name}: write one number with its unit, not {text!r}")
+        if not found <= chart:
+            raise ToolError(f"{name}: {text} is not in the chart. The chart says {_say(chart)}.")
+        read[name] = found.pop()
+    if not order:
+        raise ToolError("read the order first")
+    if order - set(read.values()):
+        raise ToolError(f"the order also says {_say(order - set(read.values()))}. Put it in its field.")
+    missing = [f for f in ("dose", "drug_in_bag", "bag_volume") if f not in read]
+    if "/kg" in read.get("dose", (0, ""))[1] and "patient_weight" not in read:
+        missing.append("patient_weight")
+    if missing:
+        raise ToolError(f"still empty: {', '.join(missing)}")
+    q = {k: f"{v:g} {u}" for k, (v, u) in read.items()}
+    weight = f" * {q['patient_weight']}" if "/kg" in q["dose"] else ""
+    over = f" / {q['infuse_over']}" if "infuse_over" in q else ""
+    expression = f"{q['dose']}{weight} / ({q['drug_in_bag']} / {q['bag_volume']}){over}"
+    timed = over or q["dose"].endswith(("/min", "/h"))
+    return {"expression": expression} | calculate_units(expression, "mL/h" if timed else "mL")
+
+
 FUNCTIONS = {f.__name__: f for f in (get_order, get_patient, get_label, calculate)}
 UNIT_FUNCTIONS = FUNCTIONS | {"calculate": calculate_units}
 
@@ -177,6 +230,15 @@ UNIT_CALC_SPEC = _spec(
                  "fails if the result is not in result_unit.",
     expression={"type": "string", "description": "for example 3 mg/kg/h * 50 kg / (200 mg / 100 mL)"},
     result_unit={"type": "string", "description": "for example mL/h"})
+_NONE = "or none if there is none"
+FORM_SPEC = _spec(
+    "calculate", "Fill in the pump form. Copy each number with its unit exactly as the chart writes it. "
+                 "The pump converts units and does the sum.",
+    dose={"type": "string", "description": "the ordered dose, for example 3 mg/kg"},
+    patient_weight={"type": "string", "description": f"for example 50 kg, {_NONE} needed"},
+    drug_in_bag={"type": "string", "description": "drug amount on the label, for example 200 mg"},
+    bag_volume={"type": "string", "description": "volume on the label, for example 100 mL"},
+    infuse_over={"type": "string", "description": f"the infusion time in the order, for example 45 minutes, {_NONE}"})
 _VALUE = {"type": "number", "description": "the number you calculated yourself"}
 SIGN_SPEC = _spec("sign", "Finish the check. Sign off, or stop the medication.",
                   decision={"type": "string", "enum": ["approve", "stop"]}, value=_VALUE, reason={"type": "string"})

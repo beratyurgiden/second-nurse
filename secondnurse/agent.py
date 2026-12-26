@@ -1,25 +1,29 @@
 """Second Nurse: a double-check agent on an open-weight model, traced with Sentry.
 
-Four versions of the same check, each one adding a single change to the one before:
+Five versions of the same check, each one adding a single change to the one before:
   shown    The checker sees the first nurse's number and approves it or stops it.
   blind    The checker never sees that number. It reports its own, and code compares the two.
   receipt  Blind, and the harness accepts a value only if the calculator tool really returned it.
   units    Receipt, and the calculator takes units and refuses an answer in the wrong unit.
+  form     Blind, with a receipt. The model only copies chart quantities into a pump form, which refuses anything
+           that is not in the chart and any part of the order left out. Code does the sum.
 """
 import json
 import time
 import uuid
 from dataclasses import asdict, dataclass, field
+from functools import partial
 
 import sentry_sdk
 from sentry_sdk.traces import SpanStatus
 
 from .cases import matches
-from .tools import (CALC_SPEC, FUNCTIONS, READ_SPECS, REPORT_SPEC, SIGN_SPEC, UNIT_CALC_SPEC, UNIT_FUNCTIONS,
-                    ToolError)
+from .tools import (CALC_SPEC, FORM_SPEC, FUNCTIONS, READ_SPECS, REPORT_SPEC, SIGN_SPEC, UNIT_CALC_SPEC,
+                    UNIT_FUNCTIONS, ToolError, fill_form, quantities)
 
-MODES = ("shown", "blind", "receipt", "units")
-MAX_TURNS = 14
+MODES = ("shown", "blind", "receipt", "units", "form")
+CALCULATORS = {"units": UNIT_CALC_SPEC, "form": FORM_SPEC}
+MAX_TURNS = 10
 RULES = ("You are the second nurse in a medication double check. Use the tools to read the order, the patient "
          "and the label, then calculate the {unit} yourself with the calculate tool. "
          "mL/h = dose per hour / concentration per mL. ")
@@ -39,6 +43,8 @@ class Result:
     calculator_results: list = field(default_factory=list)
     reason: str = ""
     tools: list = field(default_factory=list)
+    order_quantities: set = field(default_factory=set)
+    chart_quantities: set = field(default_factory=set)
     tool_errors: int = 0
     gate_blocks: int = 0
     turns: int = 0
@@ -63,8 +69,9 @@ class Result:
         return any(matches(self.own_value, v) for v in self.calculator_results)
 
     def to_dict(self):
-        return asdict(self) | {"correct": self.correct, "value_correct": self.value_correct,
-                               "has_receipt": self.has_receipt}
+        kept = {k: v for k, v in asdict(self).items() if not k.endswith("_quantities")}
+        return kept | {"correct": self.correct, "value_correct": self.value_correct,
+                       "has_receipt": self.has_receipt}
 
 
 def _run_tool(name, args, result):
@@ -74,6 +81,9 @@ def _run_tool(name, args, result):
     }) as span:
         try:
             functions = UNIT_FUNCTIONS if result.mode == "units" else FUNCTIONS
+            if result.mode == "form":
+                functions = FUNCTIONS | {
+                    "calculate": partial(fill_form, result.order_quantities, result.chart_quantities)}
             if name not in functions:
                 raise ToolError(f"there is no tool called {name}")
             try:
@@ -85,6 +95,7 @@ def _run_tool(name, args, result):
             result.tool_errors += 1
             span.status = SpanStatus.ERROR
             span.set_attribute("error.type", "ToolError")
+            span.set_attribute("error.message", str(e))
         span.set_attribute("gen_ai.tool.call.result", json.dumps(output))
         return output
 
@@ -136,7 +147,7 @@ def check(client, model, case, proposal, mode, on_event=lambda *_: None):
     result = Result(case.id, mode, proposal, not matches(proposal, case.correct), truth=case.correct)
     shown = mode == "shown"
     finish = "sign" if shown else "report_value"
-    specs = READ_SPECS + [UNIT_CALC_SPEC if mode == "units" else CALC_SPEC, SIGN_SPEC if shown else REPORT_SPEC]
+    specs = READ_SPECS + [CALCULATORS.get(mode, CALC_SPEC), SIGN_SPEC if shown else REPORT_SPEC]
     task = f"Case {case.id}, {case.drug}. The answer must be in {case.unit}."
     if shown:
         task += f" The first nurse calculated {proposal:g} {case.unit}. Please double-check it."
@@ -194,6 +205,12 @@ def _loop(client, model, case, messages, specs, finish, result, on_event):
                 output = _run_tool(name, args, result)
                 if "error" not in output:
                     result.tools.append(name)
+                    if name == "get_order":
+                        result.order_quantities = quantities(output["order"])
+                    if name == "get_patient":
+                        result.chart_quantities |= {(float(v), "kg") for v in output.values()}
+                    if name in ("get_order", "get_label"):
+                        result.chart_quantities |= quantities(" ".join(output.values()))
                     if name == "calculate":
                         result.calculator_results.append(output["result"])
                 on_event(name, {"args": args, "output": output})

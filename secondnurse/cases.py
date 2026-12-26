@@ -50,7 +50,36 @@ CASES = [
     _c("C12", "paracetamol", "paracetamol 15 mg/kg IV once, infuse over 15 minutes. Dose on today's weight.", 40, 44,
        "paracetamol 1000 mg in 100 mL", "mL/h", 15 * 40 / 10 / 0.25, 15 * 44 / 10 / 0.25, "used the admission weight"),
 ]
-BY_ID = {c.id: c for c in CASES}
+
+# Written after round 1 and never run before the fifth version was frozen, so they test the fix and not the tuning.
+HELD_OUT = [
+    _c("H01", "nitroglycerin", "nitroglycerin 10 mcg/min IV continuous.", 85, 85,
+       "nitroglycerin 50 mg in 250 mL", "mL/h", 10 * 60 / 200, 10 * 60 / 100, "used half the real concentration"),
+    _c("H02", "ceftriaxone", "ceftriaxone 50 mg/kg IV once, infuse over 30 minutes. Dose on today's weight.", 20, 24,
+       "ceftriaxone 1000 mg in 50 mL", "mL/h", 50 * 20 / 20 / 0.5, 50 * 24 / 20 / 0.5, "used the admission weight"),
+    _c("H03", "propofol", "propofol 25 mcg/kg/min IV continuous. Dose on today's weight.", 76, 76,
+       "propofol 1000 mg in 100 mL", "mL/h", 25 * 76 * 60 / 10000, 25 * 76 / 10000 * 60 * 10, "decimal point slipped, ten times the rate"),
+    _c("H04", "digoxin", "digoxin 125 mcg IV once.", 69, 69,
+       "digoxin 0.5 mg in 2 mL", "mL", 0.5, 0.25, "read the ampoule as 0.5 mg in 1 mL"),
+    _c("H05", "aminophylline", "aminophylline 0.5 mg/kg/h IV continuous. Dose on today's weight.", 58, 66,
+       "aminophylline 250 mg in 500 mL", "mL/h", 0.5 * 58 / 0.5, 0.5 * 66 / 0.5, "used the admission weight"),
+    _c("H06", "meropenem", "meropenem 20 mg/kg IV once, infuse over 20 minutes. Dose on today's weight.", 50, 50,
+       "meropenem 1000 mg in 100 mL", "mL/h", 20 * 50 / 10 * 3, 20 * 50 / 10 * 2, "ran it over 30 minutes instead of 20"),
+    _c("H07", "ketamine", "ketamine 0.2 mg/kg/h IV continuous. Dose on today's weight.", 84, 84,
+       "ketamine 200 mg in 50 mL", "mL/h", 0.2 * 84 / 4, 0.2 * 84 / 40, "decimal point slipped, a tenth of the rate"),
+    _c("H08", "dexamethasone", "dexamethasone 6 mg IV once.", 73, 73,
+       "dexamethasone 4 mg in 1 mL", "mL", 1.5, 1.0, "drew up one whole vial instead of the dose"),
+    _c("H09", "amikacin", "amikacin 15 mg/kg IV once, infuse over 60 minutes. Dose on today's weight.", 62, 70,
+       "amikacin 500 mg in 100 mL", "mL/h", 15 * 62 / 5, 15 * 70 / 5, "used the admission weight"),
+    _c("H10", "oxytocin", "oxytocin 2 units/h IV continuous.", 71, 71,
+       "oxytocin 10 units in 500 mL", "mL/h", 100.0, 50.0, "read the bag as 20 units"),
+    _c("H11", "phenytoin", "phenytoin 20 mg/kg IV once, infuse over 40 minutes. Dose on today's weight.", 45, 45,
+       "phenytoin 1000 mg in 200 mL", "mL/h", 20 * 45 / 5 * 1.5, 20 * 45 / 5, "gave the volume as the hourly rate"),
+    _c("H12", "milrinone", "milrinone 0.375 mcg/kg/min IV continuous. Dose on today's weight.", 80, 80,
+       "milrinone 20 mg in 100 mL", "mL/h", 0.375 * 80 * 60 / 200, 0.375 * 80 / 200, "forgot to convert minutes to hours"),
+]
+SETS = {"first": CASES, "held-out": HELD_OUT}
+BY_ID = {c.id: c for c in CASES + HELD_OUT}
 
 
 def matches(value, truth, tolerance=0.02):
