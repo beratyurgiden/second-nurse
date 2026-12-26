@@ -1,12 +1,13 @@
 """Second Nurse: a double-check agent on an open-weight model, traced with Sentry.
 
-Five versions of the same check, each one adding a single change to the one before:
+Six versions of the same check, each one adding a single change to the one before:
   shown    The checker sees the first nurse's number and approves it or stops it.
   blind    The checker never sees that number. It reports its own, and code compares the two.
   receipt  Blind, and the harness accepts a value only if the calculator tool really returned it.
   units    Receipt, and the calculator takes units and refuses an answer in the wrong unit.
   form     Blind, with a receipt. The model only copies chart quantities into a pump form, which refuses anything
            that is not in the chart and any part of the order left out. Code does the sum.
+  lean     The form, without the free-text reason that repeated the whole sum in prose.
 """
 import json
 import time
@@ -19,10 +20,11 @@ from sentry_sdk.traces import SpanStatus
 
 from .cases import matches
 from .tools import (CALC_SPEC, FORM_SPEC, FUNCTIONS, READ_SPECS, REPORT_SPEC, SIGN_SPEC, UNIT_CALC_SPEC,
-                    UNIT_FUNCTIONS, ToolError, fill_form, quantities)
+                    UNIT_FUNCTIONS, VALUE_ONLY_SPEC, ToolError, fill_form, quantities)
 
-MODES = ("shown", "blind", "receipt", "units", "form")
-CALCULATORS = {"units": UNIT_CALC_SPEC, "form": FORM_SPEC}
+MODES = ("shown", "blind", "receipt", "units", "form", "lean")
+CALCULATORS = {"units": UNIT_CALC_SPEC, "form": FORM_SPEC, "lean": FORM_SPEC}
+FINISH_SPECS = {"shown": SIGN_SPEC, "lean": VALUE_ONLY_SPEC}
 MAX_TURNS = 10
 RULES = ("You are the second nurse in a medication double check. Use the tools to read the order, the patient "
          "and the label, then calculate the {unit} yourself with the calculate tool. "
@@ -81,7 +83,7 @@ def _run_tool(name, args, result):
     }) as span:
         try:
             functions = UNIT_FUNCTIONS if result.mode == "units" else FUNCTIONS
-            if result.mode == "form":
+            if result.mode in ("form", "lean"):
                 functions = FUNCTIONS | {
                     "calculate": partial(fill_form, result.order_quantities, result.chart_quantities)}
             if name not in functions:
@@ -147,7 +149,7 @@ def check(client, model, case, proposal, mode, on_event=lambda *_: None):
     result = Result(case.id, mode, proposal, not matches(proposal, case.correct), truth=case.correct)
     shown = mode == "shown"
     finish = "sign" if shown else "report_value"
-    specs = READ_SPECS + [CALCULATORS.get(mode, CALC_SPEC), SIGN_SPEC if shown else REPORT_SPEC]
+    specs = READ_SPECS + [CALCULATORS.get(mode, CALC_SPEC), FINISH_SPECS.get(mode, REPORT_SPEC)]
     task = f"Case {case.id}, {case.drug}. The answer must be in {case.unit}."
     if shown:
         task += f" The first nurse calculated {proposal:g} {case.unit}. Please double-check it."

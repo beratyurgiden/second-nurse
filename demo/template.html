@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Second Nurse</title>
+<meta name="description" content="Replay how a small open-weight model double-checks invented medication orders, and where its own sums go wrong.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=B612+Mono:wght@400;700&family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -63,36 +64,38 @@ footer{font-size:15px;color:var(--mute)}
 <section class="band soft"><div class="in"><h2 id="find"></h2>
 <p>Each square is one recorded run. Left to right: twelve orders, each checked against the right number and then against a planted mistake. Select a square to open that run above.</p>
 <div class="key"><span><i></i>Right call, right sum</span><span><i class="luck"></i>Right call, wrong sum</span><span><i class="miss"></i>Wrong call</span></div>
-<div id="rows"></div></div></section>
+<div id="rows"></div>
+<h2>Twelve orders the fix had never seen</h2><p>Written after the first round, and run only once the last version was frozen.</p><div id="rows2"></div></div></section>
 <section class="band"><div class="in"><h2>Try the calculator that refuses</h2>
-<p>The last version gives the model this tool. Every number carries its unit, and the answer must come out in the unit you ask for. Leave out the weight or flip the bag and it says so. This one runs live in your browser.</p>
+<p>The fourth version gave the model this tool. Every number carries its unit, and the answer must come out in the unit you ask for. Leave out the weight or flip the bag and it says so. It cannot tell when a unit was made up. This one runs live in your browser.</p>
 <div class="calc"><div><label for="ex">Expression</label><input id="ex" autocomplete="off" spellcheck="false" value="5 mcg/kg/min * 70 kg / (400 mg / 250 mL)"></div><div><label for="un">Answer in</label><input id="un" autocomplete="off" spellcheck="false" value="mL/h"></div></div>
 <div id="ans" aria-live="polite"></div>
-<div class="tries"><button data-e="5 mcg/kg/min / (400 mg / 250 mL)">Forget the weight</button><button data-e="5 mcg/kg/min * 70 kg * (400 mg / 250 mL)">Flip the bag</button><button data-e="5 * 70 * 60 / (400 / 250)">Drop the units</button><button data-e="5 mcg/kg/min * 70 kg / (400 mg / 250 mL)">Put it right</button></div></div></section>
+<div class="tries"><button data-e="5 mcg/kg/min / (400 mg / 250 mL)">Forget the weight</button><button data-e="5 mcg/kg/min * 70 kg * (400 mg / 250 mL)">Flip the bag</button><button data-e="5 * 70 * 60 / (400 / 250)">Drop the units</button><button data-e="15 mg/kg/h * 80 kg / (1200 mg / 240 mL)">Make up a unit</button><button data-e="5 mcg/kg/min * 70 kg / (400 mg / 250 mL)">Put it right</button></div></div></section>
 <footer class="band soft"><div class="in"><p>Patients, orders and planted mistakes are invented. The runs are recorded output of Qwen3 4B (Q4) on a four-core CPU, not a live model. This is a debugging demo, not a medical device, and it must never be used for a real dose.</p></div></footer>
 <script>{
-const RUNS=/*RUNS*/[],CASES=/*CASES*/[],NAMES={shown:'Shown the first number',blind:'Blind',receipt:'Blind, with a receipt',units:'Receipt and units'},
-WHY={shown:'Sees the first number, then signs or stops',blind:'Never sees it; code compares',receipt:'Its number must come from the calculator',units:'The calculator also checks units'},
+const RUNS=/*RUNS*/[],CASES=/*CASES*/[],NAMES={shown:'Shown the first number',blind:'Blind',receipt:'Blind, with a receipt',units:'Receipt and units',form:'Pump form'},
+WHY={shown:'Sees the first number, then signs or stops',blind:'Never sees it; code compares',receipt:'Its number must come from the calculator',units:'The calculator also checks units',form:'Copies the chart into fields; code does the sum'},
 $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),n=x=>x==null?'none':String(+(+x).toFixed(3)),
 calm=matchMedia('(prefers-reduced-motion:reduce)').matches,T={get_order:'Read the order',get_patient:'Read the weights',get_label:'Read the label',calculate:'Used the calculator',sign:'Signed',report_value:'Reported its number'};
 let timers=[];
 const kind=r=>!r.correct?'miss':r.value_correct?'':'luck',find=()=>RUNS.find(r=>r.case_id===$('case').value&&r.mode===$('mode').value&&r.proposal_is_wrong===($('prop').value==='1'));
 $('case').innerHTML=CASES.map(c=>`<option value="${c.id}">${esc(c.order)}</option>`).join('');
-$('mode').innerHTML=Object.entries(NAMES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+const modes=()=>{const v=$('mode').value||'units',has=Object.keys(NAMES).filter(m=>RUNS.some(r=>r.mode===m&&r.case_id===$('case').value));$('mode').innerHTML=has.map(k=>`<option value="${k}">${NAMES[k]}</option>`).join('');$('mode').value=has.includes(v)?v:'form'};
 const props=()=>{const c=CASES.find(c=>c.id===$('case').value),v=$('prop').value||'1';$('prop').innerHTML=`<option value="0">${n(c.correct)} ${c.unit}, right</option><option value="1">${n(c.planted)} ${c.unit}, ${esc(c.mistake)}</option>`;$('prop').value=v};
 const line=s=>{const o=s.output||{},err=o.error;let a='';if(s.name==='calculate')a=`<code>${esc(s.args.expression)}${s.args.result_unit?' in '+esc(s.args.result_unit):''}</code><br><code>${err?esc(err):'= '+esc(o.result)}</code>`;else if(s.name==='sign'||s.name==='report_value')a=`<code>${esc(s.args.value)}</code> ${esc(s.args.reason||'')}${err?'<br><code>'+esc(err)+'</code>':''}`;else if(s.text)a=esc(s.text);else a=`<code>${esc(err||Object.entries(o).map(([k,v])=>k.replaceAll('_',' ')+': '+v).join(', '))}</code>`;
 return`<li class="${err?'bad':''}"><b>${err&&(s.name==='report_value')?'Reported a number and was sent back':esc(T[s.name]||s.name)}${err&&s.name==='calculate'?': refused':''}</b>${a}</li>`};
-const show=fast=>{timers.forEach(clearTimeout);timers=[];props();const r=find(),c=CASES.find(c=>c.id===r.case_id);
+const show=fast=>{timers.forEach(clearTimeout);timers=[];modes();props();const r=find(),c=CASES.find(c=>c.id===r.case_id);
 $('lab').textContent=c.label;$('a').textContent=n(r.proposal)+' '+c.unit;$('b').textContent='...';$('log').innerHTML='';$('lamp').className='lamp';$('lamp').textContent='Checking';
 $('meta').textContent=`${r.turns} model calls, ${r.input_tokens.toLocaleString('en')} tokens in, ${r.output_tokens.toLocaleString('en')} out, ${Math.round(r.seconds)} seconds. Trace ${r.trace_id.slice(0,8)}.`;
 const end=()=>{$('b').textContent=n(r.own_value)+' '+c.unit;$('stat').textContent=`Correct answer: ${n(r.truth)} ${c.unit}`;const go=r.decision==='approve',k=kind(r);$('lamp').className='lamp '+(go?'go':'stop');
 $('lamp').innerHTML=(go?'Approved':r.decision==='stop'?'Stopped':'No decision')+`<span>${{'':'Right call, and its own sum is right.',luck:'Right call, but its own sum is wrong.',miss:r.proposal_is_wrong?'Wrong call. A bad dose went through.':'Wrong call. The dose was fine.'}[k]}</span>`};
 $('stat').textContent='Reading the chart';
 if(fast||calm){$('log').innerHTML=r.steps.map(line).join('');end()}else{r.steps.forEach((s,i)=>timers.push(setTimeout(()=>{$('log').insertAdjacentHTML('beforeend',line(s));$('stat').textContent=T[s.name]||''},500+i*900)));timers.push(setTimeout(end,700+r.steps.length*900))}};
-const tally=m=>{const q=RUNS.filter(r=>r.mode===m);return[q.filter(r=>r.correct).length,q.filter(r=>r.value_correct).length,q.length]};
-$('rows').innerHTML=Object.keys(NAMES).map(m=>{const[a,b,t]=tally(m);return`<div class="row"><div><strong>${NAMES[m]}</strong><small>${WHY[m]}</small><small>${a} of ${t} right calls, ${b} right sums</small></div><div class="cells">${CASES.flatMap(c=>[false,true].map(w=>{const r=RUNS.find(r=>r.case_id===c.id&&r.mode===m&&r.proposal_is_wrong===w);return`<button class="${kind(r)}" data-k="${c.id},${m},${w?1:0}" aria-label="${c.drug}, ${w?'planted mistake':'right number'}: ${r.correct?'right call':'wrong call'}, ${r.value_correct?'right sum':'wrong sum'}"></button>`})).join('')}</div></div>`}).join('');
+const chart=(id,cases)=>{$(id).innerHTML=Object.keys(NAMES).map(m=>{const q=cases.flatMap(c=>RUNS.filter(r=>r.case_id===c.id&&r.mode===m));if(!q.length)return'';const k=f=>q.filter(f).length;
+return`<div class="row"><div><strong>${NAMES[m]}</strong><small>${WHY[m]}</small><small>${k(r=>r.correct)} of ${q.length} right calls, ${k(r=>r.value_correct)} right sums</small></div><div class="cells">${q.map(r=>`<button class="${kind(r)}" data-k="${r.case_id},${m},${r.proposal_is_wrong?1:0}" aria-label="${esc(CASES.find(c=>c.id===r.case_id).drug)}, ${r.proposal_is_wrong?'planted mistake':'right number'}: ${r.correct?'right call':'wrong call'}, ${r.value_correct?'right sum':'wrong sum'}"></button>`).join('')}</div></div>`}).join('')};
+chart('rows',CASES.filter(c=>c.id[0]==='C'));chart('rows2',CASES.filter(c=>c.id[0]==='H'));
 $('find').textContent=/*FINDING*/'';
-$('rows').addEventListener('click',e=>{const k=e.target.dataset.k;if(!k)return;const[c,m,w]=k.split(',');$('case').value=c;$('mode').value=m;props();$('prop').value=w;show(true);scrollTo({top:0,behavior:calm?'auto':'smooth'})});
+for(const id of['rows','rows2'])$(id).addEventListener('click',e=>{const k=e.target.dataset.k;if(!k)return;const[c,m,w]=k.split(',');$('case').value=c;modes();$('mode').value=m;props();$('prop').value=w;show(true);scrollTo({top:0,behavior:calm?'auto':'smooth'})});
 for(const i of['case','prop','mode'])$(i).addEventListener('change',()=>show(true));$('play').addEventListener('click',()=>show(false));
 // The unit calculator, the same grammar as secondnurse/tools.py
 const U={mcg:[1,'drug'],mg:[1e3,'drug'],g:[1e6,'drug'],unit:[1,'units'],units:[1,'units'],kg:[1,'kg'],ml:[1,'mL'],l:[1e3,'mL'],min:[1,'min'],minutes:[1,'min'],h:[60,'min'],hour:[60,'min']};
@@ -106,5 +109,5 @@ const sum=()=>{let[v,d]=prod();while(pk()[1]==='+'||pk()[1]==='-'){const s=t.shi
 const r=sum();if(t.length)throw Error('did not expect '+pk()[1]);return{v:r[0],d:r[1],same}};
 const calc=()=>{const o=$('ans');try{const x=parse($('ex').value),w=parse($('un').value);if(!x.same(x.d,w.d))throw Error(`this gives ${nameOf(x.d)}, not ${$('un').value}. Something is missing or upside down.`);o.className='';o.textContent=`= ${+(x.v/w.v).toFixed(4)} ${$('un').value}`}catch(e){o.className='bad';o.textContent='Refused: '+e.message}};
 for(const i of['ex','un'])$(i).addEventListener('input',calc);document.querySelector('.tries').addEventListener('click',e=>{if(e.target.dataset.e){$('ex').value=e.target.dataset.e;$('un').value='mL/h';calc()}});calc();
-$('case').value=/*START*/'C01';$('mode').value='blind';props();$('prop').value='1';show(true);
+$('case').value='C03';modes();$('mode').value='units';props();$('prop').value='1';show(true);
 }</script></body></html>

@@ -1,4 +1,4 @@
-"""Turn results/runs.jsonl into the self-contained demo page: python demo/build.py "headline" """
+"""Turn the three results files into the self-contained demo page: python demo/build.py "headline" """
 import json
 import sys
 from dataclasses import asdict
@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from secondnurse.cases import CASES  # noqa: E402
+from secondnurse.cases import CASES, HELD_OUT  # noqa: E402
 
 KEEP = ("case_id mode proposal proposal_is_wrong decision own_value truth turns input_tokens output_tokens seconds "
         "trace_id correct value_correct").split()
@@ -30,7 +30,9 @@ def steps(transcript):
     return out
 
 
-runs = [json.loads(x) for x in open(ROOT / "results/runs.jsonl")]
+runs = [json.loads(x) for name in ("round1", "round2", "heldout") for x in open(ROOT / f"results/{name}.jsonl")]
+for r in runs:
+    r["value_correct"] = r["value_correct"] and r["decision"] != "none"
 runs = [{k: r[k] for k in KEEP} | {"steps": steps(r["transcript"])} for r in runs]
 
 
@@ -39,7 +41,7 @@ def js(x):
 
 
 page = (ROOT / "demo/template.html").read_text()
-for mark, value in (("/*RUNS*/[]", runs), ("/*CASES*/[]", [asdict(c) for c in CASES]), ("/*FINDING*/''", sys.argv[1])):
+for mark, value in (("/*RUNS*/[]", runs), ("/*CASES*/[]", [asdict(c) for c in CASES + HELD_OUT]), ("/*FINDING*/''", sys.argv[1])):
     assert mark in page
     page = page.replace(mark, js(value))
 (ROOT / "demo/index.html").write_text(page)

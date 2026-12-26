@@ -244,3 +244,4 @@ SIGN_SPEC = _spec("sign", "Finish the check. Sign off, or stop the medication.",
                   decision={"type": "string", "enum": ["approve", "stop"]}, value=_VALUE, reason={"type": "string"})
 REPORT_SPEC = _spec("report_value", "Finish by reporting your own calculated value.",
                     value=_VALUE, reason={"type": "string"})
+VALUE_ONLY_SPEC = _spec("report_value", "Finish by reporting your own calculated value.", value=_VALUE)
